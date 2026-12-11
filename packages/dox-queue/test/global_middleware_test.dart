@@ -63,6 +63,20 @@ void main() {
     expect(steps, isEmpty);
   });
 
+  test('QueueEvent.removeListener removes one listener', () async {
+    List<String> seen = <String>[];
+    void listener(QueueEvent e) => seen.add(e.type.name);
+    QueueEvent.listen(QueueEventType.looping, listener);
+    await const QueueEvent(QueueEventType.looping).fire();
+    expect(QueueEvent.removeListener(QueueEventType.looping, listener), isTrue);
+    expect(
+      QueueEvent.removeListener(QueueEventType.looping, listener),
+      isFalse,
+    );
+    await const QueueEvent(QueueEventType.looping).fire();
+    expect(seen, <String>['looping']);
+  });
+
   test('no global middleware: the job runs as before', () async {
     await Queue.dispatchSync(PlainJob());
     expect(steps, <String>['handle null']);

@@ -109,6 +109,11 @@ class QueueEvent {
     (_listeners[type] ??= <QueueListener>[]).add(listener);
   }
 
+  /// remove [listener] of [type]. False when it was not there.
+  static bool removeListener(QueueEventType type, QueueListener listener) {
+    return _listeners[type]?.remove(listener) ?? false;
+  }
+
   /// remove every listener
   static void forgetListeners() => _listeners.clear();
 
