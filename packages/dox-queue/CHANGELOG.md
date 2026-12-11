@@ -1,3 +1,7 @@
+## Unreleased
+
+- New: `JobMiddleware.global`, a list of middleware for every job of the isolate. They run before the middleware of the job. With an empty list, the cost is one check.
+
 ## 3.2.2
 
 - New: the worker warns once in its log when a job may run longer than `retryAfter`. Then a second worker can take the same job while the first one still runs it. It checks the worker `--timeout` at start, and the `timeout` of each job class the first time it runs. `timeoutGrace` counts too. Nothing else changes. `Worker` has a new optional `retryAfter`; `bin/queue.dart` and the in-process worker pass `QueueConfig.retryAfter`.

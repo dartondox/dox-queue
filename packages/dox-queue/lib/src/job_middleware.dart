@@ -28,6 +28,12 @@ typedef JobNext = Future<void> Function();
 abstract class JobMiddleware {
   const JobMiddleware();
 
+  /// Middleware for every job of this isolate, eg. for a debug tool that
+  /// runs each job in a zone of its own. They run first, before the
+  /// middleware of the job. Empty by default: a job then pays one check
+  /// of an empty list. Add them at start, eg. in `setup()` of a provider.
+  static final List<JobMiddleware> global = <JobMiddleware>[];
+
   Future<void> handle(DoxJob job, JobNext next);
 
   /// Put [job] back on its queue, to run again after [delay]. It works

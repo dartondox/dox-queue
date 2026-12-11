@@ -44,7 +44,13 @@ class JobRun {
   Future<void> handle(DoxJob job) async {
     _runs[job] = this;
     try {
-      if (job is HasMiddleware) {
+      List<JobMiddleware> global = JobMiddleware.global;
+      if (global.isNotEmpty) {
+        await _through(job, <JobMiddleware>[
+          ...global,
+          if (job is HasMiddleware) ...job.middleware,
+        ], 0);
+      } else if (job is HasMiddleware) {
         await _through(job, job.middleware, 0);
       } else {
         await job.handle();
