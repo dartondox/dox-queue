@@ -18,6 +18,13 @@ class Named extends JobMiddleware {
   }
 }
 
+class Throwing extends JobMiddleware {
+  const Throwing();
+
+  @override
+  Future<void> handle(DoxJob job, JobNext next) => throw StateError('mw');
+}
+
 class PlainJob extends DoxJob {
   @override
   Future<void> handle() async => steps.add('handle ${Zone.current[#mw]}');
@@ -48,6 +55,12 @@ void main() {
       'own out',
       'global out',
     ]);
+  });
+
+  test('a throwing global middleware fails the job', () async {
+    JobMiddleware.global.add(const Throwing());
+    await expectLater(Queue.dispatchSync(PlainJob()), throwsStateError);
+    expect(steps, isEmpty);
   });
 
   test('no global middleware: the job runs as before', () async {

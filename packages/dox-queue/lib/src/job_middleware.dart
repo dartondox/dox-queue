@@ -32,6 +32,8 @@ abstract class JobMiddleware {
   /// runs each job in a zone of its own. They run first, before the
   /// middleware of the job. Empty by default: a job then pays one check
   /// of an empty list. Add them at start, eg. in `setup()` of a provider.
+  /// They work like the middleware of a job: one that throws fails the
+  /// try of the job, so a global middleware must catch its own errors.
   static final List<JobMiddleware> global = <JobMiddleware>[];
 
   Future<void> handle(DoxJob job, JobNext next);

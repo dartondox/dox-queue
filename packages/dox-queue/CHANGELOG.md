@@ -1,6 +1,6 @@
 ## Unreleased
 
-- New: `JobMiddleware.global`, a list of middleware for every job of the isolate. They run before the middleware of the job. With an empty list, the cost is one check.
+- New: `JobMiddleware.global`, a list of middleware for every job of the isolate. They run before the middleware of the job. Like the middleware of a job, one that throws fails the try of the job. With an empty list, the cost is one check.
 
 ## 3.2.2
 
