@@ -1,3 +1,7 @@
+## 3.2.3
+
+- No changes. The version goes up with dox_queue 3.2.3.
+
 ## 3.2.2
 
 - Faster: on Postgres a worker takes a job with one `UPDATE ... WHERE id = (SELECT ... FOR UPDATE SKIP LOCKED) RETURNING` statement. Before, it was a transaction with a select and an update (4 round trips). SQLite already used one statement. The job order, the attempts count and `reserved_at` are the same.
