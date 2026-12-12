@@ -1,4 +1,4 @@
-## Unreleased
+## 3.2.3
 
 - New: `QueueEvent.removeListener(type, listener)` removes one listener.
 - New: `JobMiddleware.global`, a list of middleware for every job of the isolate. They run before the middleware of the job. Like the middleware of a job, one that throws fails the try of the job. With an empty list, the cost is one check.
