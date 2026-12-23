@@ -23,10 +23,52 @@ void main() {
   test('does not add a second one to an app from the template', () async {
     /// the template has a 9-digit time in this file name
     File('${folder.path}/2026_10_25_000000000_create_queue_tables.dart')
-        .writeAsStringSync('// template');
+        .writeAsStringSync('await QueueTables.upBatches(schema);');
     await QueueTableCommand(migrations: MigrationFile(folder: folder))
         .run(<String>[]);
     expect(folder.listSync(), hasLength(1));
+    expect(exitCode, 1);
+  });
+
+  test('adds only the batch tables to an older migration', () async {
+    File old =
+        File('${folder.path}/2026_10_25_000000000_create_queue_tables.dart')
+          ..writeAsStringSync(
+            '/// no QueueTables.upBatches(schema) here\n'
+            'await QueueTables.up(schema);\n',
+          );
+    QueueTableCommand command = QueueTableCommand(
+      migrations: MigrationFile(folder: folder),
+    );
+    await command.run(<String>[]);
+    List<File> added = folder
+        .listSync()
+        .whereType<File>()
+        .where((File file) => file.path != old.path)
+        .toList();
+    expect(added, hasLength(1));
+    expect(added.first.path, endsWith('_create_job_batches_table.dart'));
+    String source = added.first.readAsStringSync();
+    expect(source, contains('class CreateJobBatchesTable extends Migration'));
+    expect(source, contains('QueueTables.upBatches(schema)'));
+    expect(source, contains('QueueTables.downBatches(schema)'));
+    expect(source, isNot(contains('QueueTables.up(schema)')));
+    expect(source, isNot(contains('QueueTables.down(schema)')));
+    expect(exitCode, 0);
+
+    await command.run(<String>[]);
+    expect(folder.listSync(), hasLength(2));
+    expect(exitCode, 1);
+  });
+
+  test('a SQL migration of job_batches counts as the batch table', () async {
+    File('${folder.path}/2026_10_25_000000000_create_queue_tables.dart')
+        .writeAsStringSync('await QueueTables.up(schema);');
+    File('${folder.path}/2026_10_26_000000_batches.sql')
+        .writeAsStringSync('-- up\nCREATE TABLE job_batches (id TEXT);\n');
+    await QueueTableCommand(migrations: MigrationFile(folder: folder))
+        .run(<String>[]);
+    expect(folder.listSync(), hasLength(2));
     expect(exitCode, 1);
   });
 

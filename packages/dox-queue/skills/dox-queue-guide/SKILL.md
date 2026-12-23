@@ -86,7 +86,7 @@ class AppQueueProvider extends DatabaseQueueProvider {
 }
 ```
 
-`queue:table` does not overwrite an existing `create_queue_tables` migration.
+`queue:table` does not overwrite an existing `create_queue_tables` migration. If that migration does not make `job_batches`, `queue:table` writes a `create_job_batches_table` migration.
 
 Main `QueueConfig` options: `driver` (`sync` default, `redis`, `database`), `jobs`, `redis`, `connection` (dox_orm name), `retryAfter` (90 seconds), `inProcess`, `afterCommit`, `connections`. All options and the driver details are in `references/config-and-drivers.md`.
 
