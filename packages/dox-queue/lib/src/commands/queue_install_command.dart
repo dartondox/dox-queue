@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:dox_annotation/command.dart';
 import 'package:dox_annotation/install.dart';
+import 'package:dox_queue/migrations.dart';
 
 /// `dox queue:install [--driver=database|redis|sync]`. `dox add queue`
 /// runs it. It sets up the queue in an app: the config, the provider,
@@ -63,13 +64,14 @@ class QueueInstallCommand extends Command {
       installer.addEnv('REDIS_PORT', '6379');
     }
 
-    bool needsMigration = driver == 'database' && _addMigration(installer);
+    // null: the app has no dox_migration, or the driver needs no table
+    String? nextStep = driver == 'database' ? _addMigration(installer) : null;
     await installer.buildRunner();
     installer.printSummary(<String>[
-      if (driver == 'database' && !needsMigration)
+      if (driver == 'database' && nextStep == null)
         'The database driver needs the jobs tables. Run `dox add orm` '
             'first, then run `dox add queue` again to get the migration.',
-      if (needsMigration) 'Make the jobs tables: `dox migrate`.',
+      ?nextStep,
       if (driver == 'redis')
         'Start Redis. Check REDIS_HOST and REDIS_PORT in .env.',
       if (driver != 'sync')
@@ -111,24 +113,47 @@ class QueueInstallCommand extends Command {
     return drivers.contains(kept.group(1)) ? kept.group(1)! : driver;
   }
 
-  /// writes the migration of the jobs tables when the app has
-  /// dox_migration. Returns true when the app has it.
-  bool _addMigration(Installer installer) {
+  /// writes the migration of the queue tables when the app has
+  /// dox_migration and none of the tables. Returns the next step about the
+  /// tables, or null when the app has no dox_migration.
+  String? _addMigration(Installer installer) {
     if (!installer.hasDependency('dox_migration')) {
       installer.note(
         'skipped  create_queue_tables migration (no dox_migration)',
       );
-      return false;
+      return null;
     }
-    String? path = MigrationFile(
-      folder: Directory('${installer.root.path}/db/migration'),
-    ).create('create_queue_tables', migration);
+    const String migrate = 'Make the jobs tables: `dox migrate`.';
+    Directory folder = Directory('${installer.root.path}/db/migration');
+    QueueMigrations found = QueueMigrations(folder);
+    bool hasJobs = found.hasJobsTables;
+    bool hasBatches = found.hasBatchTable;
+    String skipped = 'skipped  create_queue_tables migration';
+    if (hasJobs && hasBatches) {
+      installer.note('$skipped (the tables are already in db/migration)');
+      return migrate;
+    }
+    if (hasJobs) {
+      installer.note('$skipped (the jobs tables are already in db/migration)');
+      return 'Run `dox queue:table` to add the migration of the job_batches '
+          'table (for `Queue.batch()`), then `dox migrate`.';
+    }
+    if (hasBatches) {
+      installer.note('$skipped (job_batches is already in db/migration)');
+      return 'Run `dox queue:table` to add the migration of the jobs tables, '
+          'then `dox migrate`.';
+    }
+    String? path = MigrationFile(folder: folder)
+        .create('create_queue_tables', migration);
+    if (path == null) {
+      installer.note('$skipped (a migration with this name is there)');
+      return 'The create_queue_tables migration in db/migration does not '
+          'show the jobs tables. Check it before `dox migrate`.';
+    }
     installer.note(
-      path == null
-          ? 'skipped  create_queue_tables migration (already there)'
-          : 'created  db/migration/${path.split(Platform.pathSeparator).last}',
+      'created  db/migration/${path.split(Platform.pathSeparator).last}',
     );
-    return true;
+    return migrate;
   }
 
   /// `lib/config/queue.dart` for [driver]

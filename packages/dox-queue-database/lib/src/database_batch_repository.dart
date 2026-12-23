@@ -36,10 +36,11 @@ class DatabaseBatchRepository implements BatchRepository {
       );
     } catch (error) {
       throw StateError(
-        'Can not save the batch in the $table table. Make the table with '
+        'Can not save the batch in the $table table. To make the table, run '
+        '`dox queue:table`, then `dox migrate`, or call '
         'QueueTables.upBatches() in a migration (see the '
-        'dox_queue_database README), in the database connection of '
-        'QueueConfig.connection. The error: $error',
+        'dox_queue_database README). The table must be in the database '
+        'connection of QueueConfig.connection. The error: $error',
       );
     }
   }

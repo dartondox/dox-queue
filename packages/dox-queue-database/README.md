@@ -21,8 +21,12 @@ dox migrate
 ```
 
 `dox queue:table` writes a `create_queue_tables` migration. It does not
-overwrite: when the migration is already there, it prints so and stops.
-The migration calls `QueueTables.up(schema)` and
+overwrite a migration. It reads the migrations in `db/migration` and
+writes one only for the tables that they do not make. For example, an
+older queue migration gets a `create_job_batches_table` migration. If no
+table is missing, it prints so and stops.
+
+The `create_queue_tables` migration calls `QueueTables.up(schema)` and
 `QueueTables.upBatches(schema)`. The `down` method calls `downBatches` and
 `down`. You can write it by hand with these.
 
@@ -147,7 +151,7 @@ Without it, `Queue.batch()` throws a `StateError` that says to add
 is one atomic statement, so with many workers each callback runs once.
 
 An app that ran an older migration without `job_batches` adds it in a new
-migration:
+migration. `dox queue:table` writes it:
 
 ```dart
 class CreateJobBatchesTable extends Migration {
