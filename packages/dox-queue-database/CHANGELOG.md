@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Fixed: in an app with an older queue migration, `dox queue:table` wrote nothing, so `Queue.batch()` had no `job_batches` table. It now writes a `create_job_batches_table` migration for that table only. It finds the queue migrations by their content, so it does not make a table twice.
+- Fixed: in an app with an older queue migration, `dox queue:table` wrote nothing, so `Queue.batch()` had no `job_batches` table. The command now reads the `.dart` and `.sql` files in `db/migration` and writes a migration only for the tables that it does not find. It finds the jobs tables by `QueueTables.up(` or `failed_jobs`, and the batch table by `QueueTables.upBatches(` or `job_batches`. A line that is only a comment does not count.
 - Changed: the error of `Queue.batch().dispatch()` with no `job_batches` table tells you to run `dox queue:table`, then `dox migrate`.
 
 ## 3.2.3

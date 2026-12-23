@@ -201,30 +201,59 @@ void main() {
     return printed.join('\n');
   }
 
-  test('an older queue migration: says to run queue:table', () async {
+  const String runTable = 'Run `dox queue:table` to add the migration of ';
+
+  test('jobs tables only: says to add the batch table', () async {
     String out = await installWith(
       '2026_01_01_000000_create_queue_tables.dart',
       'await QueueTables.up(schema);',
     );
-    expect(out, contains('`dox queue:table`, then `dox migrate`'));
+    expect(out, contains('(the jobs tables are already in db/migration)'));
+    expect(out, contains('${runTable}the job_batches table'));
+    expect(out, isNot(contains('migration of the jobs tables')));
+    expect(out, isNot(contains('Make the jobs tables')));
     expect(migrationPath(), '2026_01_01_000000_create_queue_tables.dart');
   });
 
-  test('a queue migration with another name is not made again', () async {
-    String out = await installWith(
-      '2026_01_01_000000_jobs.dart',
-      'await QueueTables.up(schema);\nawait QueueTables.upBatches(schema);',
-    );
-    expect(out, isNot(contains('queue:table')));
-    expect(migrationPath(), '2026_01_01_000000_jobs.dart');
-  });
-
-  test('only the batch migration: no second job_batches table', () async {
+  test('batch table only: says to add the jobs tables', () async {
     String out = await installWith(
       '2026_01_01_000000_create_job_batches_table.dart',
       'await QueueTables.upBatches(schema);',
     );
-    expect(out, contains('`dox queue:table`, then `dox migrate`'));
+    expect(out, contains('(job_batches is already in db/migration)'));
+    expect(out, contains('${runTable}the jobs tables'));
     expect(migrationPath(), '2026_01_01_000000_create_job_batches_table.dart');
+  });
+
+  test('both tables, by hand: no line says one is missing', () async {
+    String out = await installWith(
+      '2026_01_01_000000_jobs.sql',
+      '-- up\nCREATE TABLE failed_jobs (id INT);\n'
+          'CREATE TABLE job_batches (id TEXT);\n',
+    );
+    expect(out, contains('(the tables are already in db/migration)'));
+    expect(out, isNot(contains('queue:table')));
+    expect(out, contains('Make the jobs tables: `dox migrate`.'));
+    expect(migrationPath(), '2026_01_01_000000_jobs.sql');
+  });
+
+  test('a create_queue_tables migration with no known table', () async {
+    String out = await installWith(
+      '2026_01_01_000000_create_queue_tables.dart',
+      'await myTables(schema);',
+    );
+    expect(out, contains('(a migration with this name is there)'));
+    expect(out, contains('Check it before `dox migrate`'));
+    expect(out, isNot(contains('queue:table')));
+  });
+
+  test('no queue migration: writes it', () async {
+    String out = await installWith(
+      '2026_01_01_000000_users.dart',
+      'await schema.create(\'users\', table);',
+    );
+    expect(out, contains('created  db/migration/'));
+    expect(out, contains('Make the jobs tables: `dox migrate`.'));
+    expect(out, isNot(contains('queue:table')));
   });
 }

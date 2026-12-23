@@ -82,15 +82,15 @@ void main() {
   });
 
   test('text in a comment or in migrations.dart does not count', () async {
-    File(
-      '${folder.path}/2026_10_25_000000000_create_queue_tables.dart',
-    ).writeAsStringSync(
-      'await QueueTables.up(schema); // then QueueTables.upBatches(schema)\n'
-      '/* await QueueTables.upBatches(schema);\n'
-      '   job_batches */\n',
-    );
+    File('${folder.path}/2026_10_25_000000000_create_queue_tables.dart')
+        .writeAsStringSync(
+          'await QueueTables.up(schema);\n'
+          '// then QueueTables.upBatches(schema)\n'
+          '/* await QueueTables.upBatches(schema);\n'
+          '   job_batches */\n',
+        );
     File('${folder.path}/2026_10_26_000000_other.sql')
-        .writeAsStringSync('-- up\nSELECT 1; --job_batches\n');
+        .writeAsStringSync('-- up\n  --job_batches\n');
     File('${folder.path}/migrations.dart')
         .writeAsStringSync("import '2026_01_01_000000_job_batches.dart';\n");
     await QueueTableCommand(migrations: MigrationFile(folder: folder))
@@ -124,6 +124,15 @@ void main() {
 
     await command.run(<String>[]);
     expect(folder.listSync(), hasLength(2));
+    expect(exitCode, 1);
+  });
+
+  test('a create_queue_tables migration with no known table', () async {
+    File('${folder.path}/2026_10_25_000000_create_queue_tables.dart')
+        .writeAsStringSync('await myTables(schema);');
+    await QueueTableCommand(migrations: MigrationFile(folder: folder))
+        .run(<String>[]);
+    expect(folder.listSync(), hasLength(1));
     expect(exitCode, 1);
   });
 

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dox_annotation/command.dart';
+import 'package:dox_queue/migrations.dart';
 
 /// `dox queue:table`: write a migration that makes the `jobs` and
 /// `failed_jobs` tables of the database driver, and the `job_batches`
@@ -23,16 +24,24 @@ class QueueTableCommand extends Command {
 
   @override
   Future<void> run(List<String> args) async {
-    bool hasTables = _migrationsHave(<String>['QueueTables.up(']);
-    bool hasBatches = _migrationsHave(<String>['upBatches(', 'job_batches']);
+    QueueMigrations found = QueueMigrations(_migrations.folder);
+    bool hasJobs = found.hasJobsTables;
+    bool hasBatches = found.hasBatchTable;
     String? path;
-    if (!hasTables) {
+    if (!hasJobs) {
       path = _migrations.create(
         'create_queue_tables',
         hasBatches ? tablesSource : source,
       );
-    }
-    if (path == null && !hasBatches) {
+      if (path == null) {
+        print(
+          'db/migration has a create_queue_tables migration, but it does not '
+          'show the jobs tables. Nothing was written. Check that file.',
+        );
+        exitCode = 1;
+        return;
+      }
+    } else if (!hasBatches) {
       path = _migrations.create('create_job_batches_table', batchesSource);
     }
     if (path == null) {
@@ -44,23 +53,6 @@ class QueueTableCommand extends Command {
     print('\x1B[32m$file migration created successfully.\x1B[0m');
     print('Run `dox migrate`.');
   }
-
-  /// true when the code of a migration has one of [marks]. Comments and
-  /// the generated `migrations.dart` do not count.
-  bool _migrationsHave(List<String> marks) {
-    if (!_migrations.folder.existsSync()) return false;
-    for (File file in _migrations.folder.listSync().whereType<File>()) {
-      String name = file.uri.pathSegments.last;
-      if (name == 'migrations.dart') continue;
-      if (!name.endsWith('.dart') && !name.endsWith('.sql')) continue;
-      String code = file.readAsStringSync().replaceAll(_comment, '');
-      if (marks.any(code.contains)) return true;
-    }
-    return false;
-  }
-
-  /// `// ...`, SQL `-- ...` and `/* ... */`
-  static final RegExp _comment = RegExp(r'//.*|--.*|/\*[\s\S]*?\*/');
 
   /// the migration for an app that has the batch table already
   static const String tablesSource = '''

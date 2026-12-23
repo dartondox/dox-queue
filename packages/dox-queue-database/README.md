@@ -21,10 +21,10 @@ dox migrate
 ```
 
 `dox queue:table` writes a `create_queue_tables` migration. It does not
-overwrite a migration. If an older queue migration does not make the
-`job_batches` table, the command writes a `create_job_batches_table`
-migration for that table only. If the migrations are complete, it prints
-so and stops.
+overwrite a migration. It reads the migrations in `db/migration` and
+writes one only for the tables that they do not make. For example, an
+older queue migration gets a `create_job_batches_table` migration. If no
+table is missing, it prints so and stops.
 
 The `create_queue_tables` migration calls `QueueTables.up(schema)` and
 `QueueTables.upBatches(schema)`. The `down` method calls `downBatches` and
