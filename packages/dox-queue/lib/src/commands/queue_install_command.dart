@@ -64,12 +64,24 @@ class QueueInstallCommand extends Command {
     }
 
     bool needsMigration = driver == 'database' && _addMigration(installer);
+    // what an older app is missing, after the step above
+    String? missing = !needsMigration
+        ? null
+        : !_migrationsHave(installer, <String>['upBatches(', 'job_batches'])
+        ? 'the job_batches table of `Queue.batch()`'
+        : !_migrationsHave(installer, <String>['QueueTables.up('])
+        ? 'the jobs tables'
+        : null;
     await installer.buildRunner();
     installer.printSummary(<String>[
       if (driver == 'database' && !needsMigration)
         'The database driver needs the jobs tables. Run `dox add orm` '
             'first, then run `dox add queue` again to get the migration.',
-      if (needsMigration) 'Make the jobs tables: `dox migrate`.',
+      if (needsMigration && missing == null)
+        'Make the jobs tables: `dox migrate`.',
+      if (missing != null)
+        'No migration makes $missing. Run `dox queue:table`, then '
+            '`dox migrate`.',
       if (driver == 'redis')
         'Start Redis. Check REDIS_HOST and REDIS_PORT in .env.',
       if (driver != 'sync')
@@ -120,9 +132,18 @@ class QueueInstallCommand extends Command {
       );
       return false;
     }
-    String? path = MigrationFile(
-      folder: Directory('${installer.root.path}/db/migration'),
-    ).create('create_queue_tables', migration);
+    // a queue migration with another name, or the batch table alone: a
+    // second one would make a table twice
+    bool made = _migrationsHave(installer, <String>[
+      'QueueTables.up(',
+      'upBatches(',
+      'job_batches',
+    ]);
+    String? path = made
+        ? null
+        : MigrationFile(
+            folder: Directory('${installer.root.path}/db/migration'),
+          ).create('create_queue_tables', migration);
     installer.note(
       path == null
           ? 'skipped  create_queue_tables migration (already there)'
@@ -130,6 +151,25 @@ class QueueInstallCommand extends Command {
     );
     return true;
   }
+
+  /// true when the code of a migration has one of [marks]. Comments and
+  /// the generated `migrations.dart` do not count. The same rule as
+  /// `queue:table` in dox_queue_database.
+  bool _migrationsHave(Installer installer, List<String> marks) {
+    Directory folder = Directory('${installer.root.path}/db/migration');
+    if (!folder.existsSync()) return false;
+    for (File file in folder.listSync().whereType<File>()) {
+      String name = file.uri.pathSegments.last;
+      if (name == 'migrations.dart') continue;
+      if (!name.endsWith('.dart') && !name.endsWith('.sql')) continue;
+      String code = file.readAsStringSync().replaceAll(_comment, '');
+      if (marks.any(code.contains)) return true;
+    }
+    return false;
+  }
+
+  /// `// ...`, SQL `-- ...` and `/* ... */`
+  static final RegExp _comment = RegExp(r'//.*|--.*|/\*[\s\S]*?\*/');
 
   /// `lib/config/queue.dart` for [driver]
   static String queueConfig(String app, String driver) {

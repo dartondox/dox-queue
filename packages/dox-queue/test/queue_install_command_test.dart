@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dox_annotation/install.dart';
@@ -182,5 +183,48 @@ void main() {
         "\nQueueConfig queueConfig = QueueConfig(driver: 'sync', jobs: jobRegistry);\n",
       ),
     );
+  });
+
+  /// run the command with one migration in the app, give what it printed
+  Future<String> installWith(String name, String source) async {
+    File('${root.path}/db/migration/$name')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(source);
+    List<String> printed = <String>[];
+    await runZoned(
+      () => install(<String>[]),
+      zoneSpecification: ZoneSpecification(
+        print: (Zone self, ZoneDelegate parent, Zone zone, String line) =>
+            printed.add(line),
+      ),
+    );
+    return printed.join('\n');
+  }
+
+  test('an older queue migration: says to run queue:table', () async {
+    String out = await installWith(
+      '2026_01_01_000000_create_queue_tables.dart',
+      'await QueueTables.up(schema);',
+    );
+    expect(out, contains('`dox queue:table`, then `dox migrate`'));
+    expect(migrationPath(), '2026_01_01_000000_create_queue_tables.dart');
+  });
+
+  test('a queue migration with another name is not made again', () async {
+    String out = await installWith(
+      '2026_01_01_000000_jobs.dart',
+      'await QueueTables.up(schema);\nawait QueueTables.upBatches(schema);',
+    );
+    expect(out, isNot(contains('queue:table')));
+    expect(migrationPath(), '2026_01_01_000000_jobs.dart');
+  });
+
+  test('only the batch migration: no second job_batches table', () async {
+    String out = await installWith(
+      '2026_01_01_000000_create_job_batches_table.dart',
+      'await QueueTables.upBatches(schema);',
+    );
+    expect(out, contains('`dox queue:table`, then `dox migrate`'));
+    expect(migrationPath(), '2026_01_01_000000_create_job_batches_table.dart');
   });
 }

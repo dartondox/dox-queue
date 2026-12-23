@@ -16,6 +16,12 @@ void main() {
     folder.deleteSync(recursive: true);
   });
 
+  List<File> added(String end) => folder
+      .listSync()
+      .whereType<File>()
+      .where((File file) => file.path.endsWith(end))
+      .toList();
+
   test('commands has queue:table', () {
     expect(commands.map((Command c) => c.name), contains('queue:table'));
   });
@@ -23,7 +29,10 @@ void main() {
   test('does not add a second one to an app from the template', () async {
     /// the template has a 9-digit time in this file name
     File('${folder.path}/2026_10_25_000000000_create_queue_tables.dart')
-        .writeAsStringSync('await QueueTables.upBatches(schema);');
+        .writeAsStringSync(
+          'await QueueTables.up(schema);\n'
+          'await QueueTables.upBatches(schema);\n',
+        );
     await QueueTableCommand(migrations: MigrationFile(folder: folder))
         .run(<String>[]);
     expect(folder.listSync(), hasLength(1));
@@ -68,6 +77,52 @@ void main() {
         .writeAsStringSync('-- up\nCREATE TABLE job_batches (id TEXT);\n');
     await QueueTableCommand(migrations: MigrationFile(folder: folder))
         .run(<String>[]);
+    expect(folder.listSync(), hasLength(2));
+    expect(exitCode, 1);
+  });
+
+  test('text in a comment or in migrations.dart does not count', () async {
+    File(
+      '${folder.path}/2026_10_25_000000000_create_queue_tables.dart',
+    ).writeAsStringSync(
+      'await QueueTables.up(schema); // then QueueTables.upBatches(schema)\n'
+      '/* await QueueTables.upBatches(schema);\n'
+      '   job_batches */\n',
+    );
+    File('${folder.path}/2026_10_26_000000_other.sql')
+        .writeAsStringSync('-- up\nSELECT 1; --job_batches\n');
+    File('${folder.path}/migrations.dart')
+        .writeAsStringSync("import '2026_01_01_000000_job_batches.dart';\n");
+    await QueueTableCommand(migrations: MigrationFile(folder: folder))
+        .run(<String>[]);
+    expect(added('_create_job_batches_table.dart'), hasLength(1));
+  });
+
+  test('a queue migration with another name counts', () async {
+    File('${folder.path}/2026_10_25_000000_jobs.dart')
+        .writeAsStringSync('await QueueTables.up(schema);');
+    await QueueTableCommand(migrations: MigrationFile(folder: folder))
+        .run(<String>[]);
+    expect(folder.listSync(), hasLength(2));
+    expect(added('_create_job_batches_table.dart'), hasLength(1));
+  });
+
+  test('an app with only the batch table gets the jobs tables only', () async {
+    File('${folder.path}/2026_10_25_000000_create_job_batches_table.dart')
+        .writeAsStringSync(QueueTableCommand.batchesSource);
+    QueueTableCommand command = QueueTableCommand(
+      migrations: MigrationFile(folder: folder),
+    );
+    await command.run(<String>[]);
+    List<File> files = added('_create_queue_tables.dart');
+    expect(files, hasLength(1));
+    String source = files.single.readAsStringSync();
+    expect(source, contains('QueueTables.up(schema)'));
+    expect(source, contains('QueueTables.down(schema)'));
+    expect(source, isNot(contains('Batches(schema)')));
+    expect(exitCode, 0);
+
+    await command.run(<String>[]);
     expect(folder.listSync(), hasLength(2));
     expect(exitCode, 1);
   });

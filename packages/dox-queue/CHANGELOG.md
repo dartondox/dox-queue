@@ -1,3 +1,8 @@
+## Unreleased
+
+- Fixed: `dox queue:install` could write a second queue migration when your queue migration had a different file name.
+- Changed: when an older app has no migration for the `job_batches` table or for the jobs tables, `dox queue:install` tells you to run `dox queue:table`, then `dox migrate`.
+
 ## 3.2.3
 
 - New: `QueueEvent.removeListener(type, listener)` removes one listener.
