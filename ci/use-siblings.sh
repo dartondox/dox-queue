@@ -81,10 +81,17 @@ for entry in "${siblings[@]}"; do
     if [ "${p#*:}" = . ] && [ -f "$dir/packages/$repo/pubspec.yaml" ]; then
       path="$dir/packages/$repo"
     fi
-    # not in this branch of the repo (like dox_io before 3.3 is in main)
     if [ ! -f "$path/pubspec.yaml" ]; then
-      echo "${p%%:*}: not in $dir"
-      continue
+      # not on every branch: dox_io and dox_convert are new in 3.3, and
+      # dox_http_client moves from dox-http-native to dox in 3.3
+      case ${p%%:*} in
+        dox_io | dox_convert | dox_http_client)
+          echo "${p%%:*}: not in $dir"
+          continue
+          ;;
+      esac
+      echo "${p%%:*}: no pubspec.yaml in $path" >&2
+      exit 1
     fi
     out+="
   ${p%%:*}:
