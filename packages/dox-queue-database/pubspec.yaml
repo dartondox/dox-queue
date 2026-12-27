@@ -10,6 +10,7 @@ resolution: workspace
 
 dependencies:
   dox_annotation: ^3.2.0
+  dox_convert: '>=0.0.1 <0.2.0'
   dox_orm: ^3.2.0
   dox_queue: ^3.2.3
 

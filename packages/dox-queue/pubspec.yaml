@@ -11,6 +11,7 @@ resolution: workspace
 dependencies:
   dox_core: ^3.2.2
   dox_annotation: ^3.2.0
+  dox_convert: '>=0.0.1 <0.2.0'
   ioredis: ^3.2.0
 
 dev_dependencies:

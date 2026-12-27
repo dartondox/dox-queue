@@ -1,5 +1,4 @@
-import 'dart:convert';
-
+import 'package:dox_convert/dox_convert.dart';
 import 'package:ioredis/ioredis.dart';
 
 import '../queue.dart';
