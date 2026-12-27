@@ -2,7 +2,7 @@ import 'dart:convert' as sdk;
 
 import 'package:dox_convert/dox_convert.dart' show jsonDecode, jsonEncode;
 import 'package:dox_core/dox_core.dart'
-    show DecryptException, AESEncryptor, AfterResponse, Cache, CacheLock, Dox;
+    show AESEncryptor, AfterResponse, Cache, CacheLock, Dox;
 
 import 'job.dart';
 import 'job_registry.dart';
@@ -650,21 +650,19 @@ class Queue {
     return decryptData(data, job);
   }
 
-  /// The job of [payload], made by [codec]. The worker and the queue use
-  /// it. The errors of an encrypted job never quote its data: they name
-  /// only the job and the error type, with the stack of the error.
+  /// Internal, for the worker: the job of [payload], made by [codec].
+  /// The errors of an encrypted job never quote its data. They name only
+  /// the job and the error type, with the stack of the error.
   static DoxJob decodeData(JobCodec codec, JobPayload payload) {
     String data = payload.data;
     if (data.startsWith('{')) {
       return codec.decode(jsonDecode(data) as Map<String, Object?>);
     }
+    // not in the try: its errors (no app key, a wrong key) hold no data
+    String text = decryptData(data, payload.job);
     try {
       // decrypted text stays on dart:convert
-      Object? values = sdk.jsonDecode(decryptData(data, payload.job));
-      return codec.decode(values as Map<String, Object?>);
-    } on DecryptException {
-      // a wrong key or changed data: its text is fixed
-      rethrow;
+      return codec.decode(sdk.jsonDecode(text) as Map<String, Object?>);
     } catch (error, stack) {
       Error.throwWithStackTrace(
         StateError(

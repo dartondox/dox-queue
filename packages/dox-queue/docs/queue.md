@@ -213,6 +213,7 @@ class ChargeCard extends DoxJob with ShouldBeEncrypted {
 The data is then encrypted with AES-GCM and the app key (`AppConfig.appKey`).
 The worker needs the same key, or the old key in `AppConfig.previousKeys`.
 The job name, queue and id stay plain text.
+The `uniqueId` of a job is plain text too, so do not build it from secret values.
 Jobs without the mixin are saved as before.
 
 ### Services in a job
