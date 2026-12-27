@@ -2,7 +2,7 @@ import 'dart:convert' as sdk;
 
 import 'package:dox_convert/dox_convert.dart' show jsonDecode, jsonEncode;
 import 'package:dox_core/dox_core.dart'
-    show AESEncryptor, AfterResponse, Cache, CacheLock, Dox;
+    show DecryptException, AESEncryptor, AfterResponse, Cache, CacheLock, Dox;
 
 import 'job.dart';
 import 'job_registry.dart';
@@ -523,7 +523,7 @@ class Queue {
         'No job class named ${payload.job} in the job registry.',
       );
     }
-    DoxJob job = codec.decode(_values(payload));
+    DoxJob job = decodeData(codec, payload);
     String? batch = payload.batch;
     if (batch != null) _batchIds[job] = batch;
     return job;
@@ -650,14 +650,30 @@ class Queue {
     return decryptData(data, job);
   }
 
-  /// The values of the job data of [payload]. Decrypted text stays on
-  /// dart:convert.
-  static Map<String, Object?> _values(JobPayload payload) {
+  /// The job of [payload], made by [codec]. The worker and the queue use
+  /// it. The errors of an encrypted job never quote its data: they name
+  /// only the job and the error type, with the stack of the error.
+  static DoxJob decodeData(JobCodec codec, JobPayload payload) {
     String data = payload.data;
-    Object? values = data.startsWith('{')
-        ? jsonDecode(data)
-        : sdk.jsonDecode(decryptData(data, payload.job));
-    return values as Map<String, Object?>;
+    if (data.startsWith('{')) {
+      return codec.decode(jsonDecode(data) as Map<String, Object?>);
+    }
+    try {
+      // decrypted text stays on dart:convert
+      Object? values = sdk.jsonDecode(decryptData(data, payload.job));
+      return codec.decode(values as Map<String, Object?>);
+    } on DecryptException {
+      // a wrong key or changed data: its text is fixed
+      rethrow;
+    } catch (error, stack) {
+      Error.throwWithStackTrace(
+        StateError(
+          'The encrypted data of the job ${payload.job} can not be read '
+          '(${error.runtimeType}).',
+        ),
+        stack,
+      );
+    }
   }
 
   /// Decrypt [data] of [encryptData] with the app key (or one of
@@ -680,7 +696,7 @@ class Queue {
     try {
       JobCodec? codec = config.jobs.byName(payload.job);
       if (codec == null) return null;
-      DoxJob job = codec.decode(_values(payload));
+      DoxJob job = decodeData(codec, payload);
       return job.retryUntil?.millisecondsSinceEpoch;
     } catch (error) {
       // only the error type: the error text can quote the job data, and
