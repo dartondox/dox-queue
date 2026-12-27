@@ -1,6 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
+import 'dart:convert' as sdk;
 import 'dart:io' show ProcessInfo;
+
+import 'package:dox_convert/dox_convert.dart' show jsonDecode;
 
 import 'job.dart';
 import 'job_registry.dart';
@@ -602,8 +604,12 @@ class Worker {
         '`dart run build_runner build`, and restart the worker.',
       );
     }
-    String data = Queue.readData(payload.data, payload.job);
-    return codec.decode(jsonDecode(data) as Map<String, Object?>);
+    String data = payload.data;
+    // decrypted text stays on dart:convert
+    Object? values = data.startsWith('{')
+        ? jsonDecode(data)
+        : sdk.jsonDecode(Queue.decryptData(data, payload.job));
+    return codec.decode(values as Map<String, Object?>);
   }
 
   Future<void> _fail(

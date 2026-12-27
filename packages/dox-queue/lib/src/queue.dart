@@ -1,5 +1,6 @@
-import 'dart:convert';
+import 'dart:convert' as sdk;
 
+import 'package:dox_convert/dox_convert.dart' show jsonDecode, jsonEncode;
 import 'package:dox_core/dox_core.dart'
     show AESEncryptor, AfterResponse, Cache, CacheLock, Dox;
 
@@ -436,8 +437,12 @@ class Queue {
     bool batchFailed = false,
   }) {
     JobCodec codec = jobs.of(job);
-    String data = jsonEncode(codec.encode(job), toEncodable: _toJson);
-    if (job is ShouldBeEncrypted) data = encryptData(data, codec.name);
+    Map<String, Object?> values = codec.encode(job);
+    // dox_convert keeps text in a buffer: the plain text of a job that is
+    // encrypted stays on dart:convert
+    String data = job is ShouldBeEncrypted
+        ? encryptData(sdk.jsonEncode(values, toEncodable: _toJson), codec.name)
+        : jsonEncode(values, toEncodable: _toJson);
     return JobPayload(
       id: id,
       job: codec.name,
@@ -518,8 +523,7 @@ class Queue {
         'No job class named ${payload.job} in the job registry.',
       );
     }
-    String data = readData(payload.data, payload.job);
-    DoxJob job = codec.decode(jsonDecode(data) as Map<String, Object?>);
+    DoxJob job = codec.decode(_values(payload));
     String? batch = payload.batch;
     if (batch != null) _batchIds[job] = batch;
     return job;
@@ -646,6 +650,16 @@ class Queue {
     return decryptData(data, job);
   }
 
+  /// The values of the job data of [payload]. Decrypted text stays on
+  /// dart:convert.
+  static Map<String, Object?> _values(JobPayload payload) {
+    String data = payload.data;
+    Object? values = data.startsWith('{')
+        ? jsonDecode(data)
+        : sdk.jsonDecode(decryptData(data, payload.job));
+    return values as Map<String, Object?>;
+  }
+
   /// Decrypt [data] of [encryptData] with the app key (or one of
   /// `AppConfig.previousKeys`). Throws a `DecryptException` when the key
   /// is wrong or the data was changed.
@@ -666,8 +680,7 @@ class Queue {
     try {
       JobCodec? codec = config.jobs.byName(payload.job);
       if (codec == null) return null;
-      String data = readData(payload.data, payload.job);
-      DoxJob job = codec.decode(jsonDecode(data) as Map<String, Object?>);
+      DoxJob job = codec.decode(_values(payload));
       return job.retryUntil?.millisecondsSinceEpoch;
     } catch (error) {
       // only the error type: the error text can quote the job data, and

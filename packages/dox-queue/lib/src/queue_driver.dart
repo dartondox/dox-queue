@@ -1,5 +1,6 @@
-import 'dart:convert';
 import 'dart:math';
+
+import 'package:dox_convert/dox_convert.dart';
 
 /// One queued job, as it is saved: the job name, its data and how many
 /// times a worker took it.

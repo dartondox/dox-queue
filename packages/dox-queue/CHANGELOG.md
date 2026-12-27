@@ -2,6 +2,8 @@
 
 - Changed: `dox queue:install` writes the queue migration only when the `.dart` and `.sql` files in `db/migration` show no queue table. If they show only the jobs tables or only the `job_batches` table, it tells you to run `dox queue:table`, then `dox migrate`.
 - New: `package:dox_queue/migrations.dart` with `QueueMigrations`, which the queue commands use to find the queue tables in the migrations.
+- Faster: the package now uses the JSON code of `dox_convert`, which is faster than `dart:convert`. The results and the errors do not change.
+- This package now depends on `dox_convert`.
 
 ## 3.2.3
 
