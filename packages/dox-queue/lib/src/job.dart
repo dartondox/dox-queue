@@ -217,7 +217,12 @@ abstract class DoxJob {
 /// The data is encrypted with AES-GCM and the app key (`AppConfig.appKey`,
 /// see `AESEncryptor` of dox_core). The worker needs `Dox().initialize()`
 /// with the same key, or one of `AppConfig.previousKeys`. The job name,
-/// queue and id stay plain text.
+/// queue and id stay plain text. The `uniqueId` of a [ShouldBeUnique]
+/// job is stored as plain text too, so do not build it from secret values.
+///
+/// When the data is read but the job can not be made from it, the error
+/// names only the job and the error type, never the data. The errors that
+/// `handle()` throws are stored as they are.
 mixin ShouldBeEncrypted on DoxJob {}
 
 /// Opt-in: run `handle()` through a list of [JobMiddleware].
@@ -259,7 +264,8 @@ mixin HasMiddleware on DoxJob {
 /// ```
 mixin ShouldBeUnique on DoxJob {
   /// The key of the job, next to its name. Default: empty, so only one
-  /// job of the class at a time.
+  /// job of the class at a time. It is stored as plain text, also for a
+  /// [ShouldBeEncrypted] job: do not build it from secret values.
   String get uniqueId => '';
 
   /// The lock ends after this time, also when the job did not run.

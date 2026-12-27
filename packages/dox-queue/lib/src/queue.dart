@@ -523,7 +523,7 @@ class Queue {
         'No job class named ${payload.job} in the job registry.',
       );
     }
-    DoxJob job = codec.decode(_values(payload));
+    DoxJob job = decodeData(codec, payload);
     String? batch = payload.batch;
     if (batch != null) _batchIds[job] = batch;
     return job;
@@ -650,14 +650,28 @@ class Queue {
     return decryptData(data, job);
   }
 
-  /// The values of the job data of [payload]. Decrypted text stays on
-  /// dart:convert.
-  static Map<String, Object?> _values(JobPayload payload) {
+  /// Internal, for the worker: the job of [payload], made by [codec].
+  /// The errors of an encrypted job never quote its data. They name only
+  /// the job and the error type, with the stack of the error.
+  static DoxJob decodeData(JobCodec codec, JobPayload payload) {
     String data = payload.data;
-    Object? values = data.startsWith('{')
-        ? jsonDecode(data)
-        : sdk.jsonDecode(decryptData(data, payload.job));
-    return values as Map<String, Object?>;
+    if (data.startsWith('{')) {
+      return codec.decode(jsonDecode(data) as Map<String, Object?>);
+    }
+    // not in the try: its errors (no app key, a wrong key) hold no data
+    String text = decryptData(data, payload.job);
+    try {
+      // decrypted text stays on dart:convert
+      return codec.decode(sdk.jsonDecode(text) as Map<String, Object?>);
+    } catch (error, stack) {
+      Error.throwWithStackTrace(
+        StateError(
+          'The encrypted data of the job ${payload.job} can not be read '
+          '(${error.runtimeType}).',
+        ),
+        stack,
+      );
+    }
   }
 
   /// Decrypt [data] of [encryptData] with the app key (or one of
@@ -680,7 +694,7 @@ class Queue {
     try {
       JobCodec? codec = config.jobs.byName(payload.job);
       if (codec == null) return null;
-      DoxJob job = codec.decode(_values(payload));
+      DoxJob job = decodeData(codec, payload);
       return job.retryUntil?.millisecondsSinceEpoch;
     } catch (error) {
       // only the error type: the error text can quote the job data, and
