@@ -441,10 +441,7 @@ class Queue {
     // dox_convert keeps text in a buffer: the plain text of a job that is
     // encrypted stays on dart:convert
     String data = job is ShouldBeEncrypted
-        ? encryptData(
-            sdk.jsonEncode(values, toEncodable: _toJson),
-            codec.name,
-          )
+        ? encryptData(sdk.jsonEncode(values, toEncodable: _toJson), codec.name)
         : jsonEncode(values, toEncodable: _toJson);
     return JobPayload(
       id: id,
