@@ -1,4 +1,4 @@
-## Unreleased
+## 3.3.0
 
 - Fix: when the data of a `ShouldBeEncrypted` job cannot be read, the error does not quote the data. Before, the error of the decoder (for example from `DateTime.parse`) could put a value in the logs, the failed jobs and the batch events. Now the error gives the job name and the error type, and it keeps the stack trace. A `DecryptException` does not change. Jobs without the mixin keep the full error.
 - Changed: `dox queue:install` writes the queue migration only when the `.dart` and `.sql` files in `db/migration` show no queue table. If they show only the jobs tables or only the `job_batches` table, it tells you to run `dox queue:table`, then `dox migrate`.
